@@ -360,12 +360,12 @@
 // the held way with a fine aim and menus step through the stick bindings
 // of the ui actions. Read from the Siri Remote's own dpad, absolute -
 // holding a corner walks it with no drag first. The stick is nobody's
-// pad: it rides device -3, the remote's own seat (Pads.REMOTE in games),
+// pad: it rides device -3, the remote's own seat,
 // which plain actions hear and no pad's scoped copy does. Clicks stay
 // keys (pressesBegan), so nothing arrives twice. A lift zeroes it, as
 // does unplugging (and the cancelled-presses path); a zero-duration
 // touch watcher backs the lift, so a missed up can never walk forever.
-static const int GODOT_TV_REMOTE_STICK_DEVICE = -3; // Pads.REMOTE.
+static const int GODOT_TV_REMOTE_STICK_DEVICE = -3;
 
 - (void)godot_setupRemoteStick {
 	[[NSNotificationCenter defaultCenter] addObserver:self

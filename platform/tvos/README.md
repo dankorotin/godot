@@ -21,8 +21,8 @@ The iOS guides below cover related Apple tooling.
   - Instructions on using the compiled export templates to export a project.
 
 Build the four template libraries with `opengl3=yes` (off by default on
-this platform); without it the Compatibility renderer is missing and every
-game falls back to the Metal capability gate:
+this platform). The simulator requires Compatibility. The Metal initialization
+sequence on the current branch has not been tested on the simulator.
 
 ```
 scons platform=tvos target=template_debug arch=arm64 opengl3=yes

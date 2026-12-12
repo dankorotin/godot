@@ -47,9 +47,9 @@
 #if TARGET_OS_SIMULATOR
 // The simulator Metal SDK omits MTLTensorDomain and MTLIOErrorDomain (shipped
 // device-only), but metal-cpp defines globals referencing them. Provide weak
-// definitions so Metal-enabled simulator builds link. They are never used at
-// runtime (Godot does not call the tensor/IO-error APIs); if a future SDK adds
-// the real symbols, its strong definitions take precedence over these weak ones.
+// definitions so Metal-enabled simulator builds link. Godot does not call the
+// tensor or IO error APIs. Recheck these definitions if the SDK adds the
+// symbols or the APIs are used, since the linker can bind the nulls locally.
 struct NSString;
 __attribute__((weak)) extern NSString *const MTLTensorDomain = nullptr;
 __attribute__((weak)) extern NSString *const MTLIOErrorDomain = nullptr;

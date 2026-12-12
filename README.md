@@ -27,7 +27,9 @@ scons platform=macos arch=arm64
 ## 2. Build the four tvOS template libraries
 
 `opengl3=yes` is mandatory — without it the Compatibility renderer is
-missing. Build both variants for each destination.
+missing. Build both variants for each destination. The inherited tvOS
+workflow builds release libraries with default renderer flags. It does
+not exercise Compatibility, so check these builds separately.
 
 ```
 scons platform=tvos target=template_debug arch=arm64 opengl3=yes
@@ -111,14 +113,16 @@ xcrun simctl launch "$TV_UDID" "$BUNDLE_ID"
 ```
 
 Use the exported app's bundle identifier for `BUNDLE_ID`. Verify that
-the Compatibility renderer draws the first frame. Metal initialization
-on the simulator can fail before the capability check.
+the Compatibility renderer draws the first frame. The current Metal path
+creates fences in Barriers mode and sets up the allocator before checking
+the GPU family. The simulator behavior of that sequence is unverified.
 
 ## 8. Run on a real Apple TV
 
-1. Set the team and provisioning for the device; export, install via
-   Xcode Devices, Apple Configurator, or
-   `devicectl device install app --device <udid> <file.ipa>`.
+1. Configure the team and provisioning for the Apple TV. For a project-only
+   export, build and install the app from Xcode with the Apple TV selected.
+   To export an IPA instead, disable **Export Project Only**, export again
+   and install the signed package using Apple Configurator.
 2. **Launch by hand on the TV.** `devicectl device process launch` reports
    success/exit-0 but does not foreground the app — exit 0 there is not
    evidence of anything.
@@ -166,7 +170,10 @@ for releases.
      tvOS forbids `sbrk`.
    - In `drivers/metal/rendering_device_driver_metal.cpp`, check
      `TARGET_OS_TV` before `TARGET_OS_IPHONE`. Both can be true on tvOS.
-     Check layer ownership and simulator symbol availability separately.
+   - Check layer ownership and simulator symbols in
+     `drivers/metal/rendering_context_driver_metal.cpp`. Preserve the simulator
+     guards in `drivers/metal/metal_allocator.cpp` that keep non-private
+     buffers and textures out of placement heaps.
 
    Stage only resolved files and verify that
    `git diff --name-only --diff-filter=U` is empty before committing.
