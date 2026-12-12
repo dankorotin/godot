@@ -1,26 +1,21 @@
-# Apple TV (tvOS) port — agent quickstart (`tvos-port` branch)
+# Godot for Apple TV
 
-> Fork note: this block only exists on the `tvos-port` branch of
-> `https://github.com/sanarena/godot` (tracking upstream
-> `godotengine/godot`, PR #123885). Everything below the "Upstream README"
-> marker is stock Godot. Full feature/support matrix:
-> [`platform/tvos/README.md`](platform/tvos/README.md) — read that next.
+The `tvos-port` branch tracks **Godot 4.8 stable** at
+[`6b1d9928da`](https://github.com/godotengine/godot/tree/6b1d9928daae3867beddb1110a99468b4b09cf34).
+It builds on the [community tvOS port](https://github.com/sanarena/godot/tree/f5c231a4ff3a3e80a65bdf868747467f11feb242)
+from [#123885](https://github.com/godotengine/godot/pull/123885).
+This is an experimental downstream platform targeting arm64 Apple TV devices
+and simulators running tvOS 26 or later. The [platform notes](platform/tvos/README.md)
+record the original port's results. Recheck them for each release.
 
-You are looking at a Godot source branch that adds an **Apple TV (tvOS)**
-export platform. What it is: tvOS 26.0+, arm64 only, device + simulator,
-Compatibility renderer to ship, Siri Remote as keys + its own stick.
-End-to-end loop is: build editor → build 4 template libs → pack `tvos.zip` →
-install template → export game (produces an Xcode project) → build in Xcode →
-run on simulator or Apple TV.
+## 0. Prerequisites
 
-## 0. Prerequisites (all commands run on a Mac)
-
-- Apple Silicon Mac, Xcode with the tvOS SDK, SCons + Godot build
-  dependencies (same as the
-  [iOS](https://docs.godotengine.org/en/latest/engine_details/development/compiling/compiling_for_ios.html)
-  and macOS compile docs).
-- No `timeout` command on macOS; use bounded waits instead.
-- Clone: `git clone -b tvos-port https://github.com/sanarena/godot.git && cd godot`
+- An Apple Silicon Mac with the tvOS SDK, SCons and the standard
+  [Godot build dependencies](https://docs.godotengine.org/en/4.8/engine_details/development/compiling/compiling_for_ios.html).
+- Clone with `git clone -b tvos-port https://github.com/dankorotin/godot.git`.
+  Run the commands below from the root of a clean checkout.
+- Use `unset GODOT_VERSION_STATUS` to inherit the stable status from
+  `version.py`. Build the editor and templates from the same commit.
 
 ## 1. Build the editor (has the tvOS exporter built in)
 
@@ -32,7 +27,7 @@ scons platform=macos arch=arm64
 ## 2. Build the four tvOS template libraries
 
 `opengl3=yes` is mandatory — without it the Compatibility renderer is
-missing and every game stops at the Metal capability gate:
+missing. Build both variants for each destination.
 
 ```
 scons platform=tvos target=template_debug arch=arm64 opengl3=yes
@@ -68,55 +63,60 @@ libgodot.tvos.release.xcframework/
 
 then `zip -r tvos.zip <those six>` from inside the staging folder.
 
-## 4. Install the template where the exporter reads it
+## 4. Install the template in an isolated editor
 
-```
-mkdir -p ~/Library/Application\ Support/Godot/export_templates/4.8.dev
-cp tvos.zip ~/Library/Application\ Support/Godot/export_templates/4.8.dev/tvos.zip
+Use a separate, writable editor directory for this build. For the
+command-line binary above, enable self-contained mode before first launch.
+
+```sh
+touch bin/_sc_
+templates="bin/editor_data/export_templates/4.8.stable"
+mkdir -p "$templates"
+cp -i tvos.zip "$templates/tvos.zip"
 ```
 
-The version folder must match the editor **exactly** (editor Help → About;
-currently `4.8.dev`). The exporter reads **the zip**, not any expanded
-folder — after every rebuild, refresh this zip.
+Use the zip itself. Refresh it after every template rebuild. Keep the
+editor and these templates together, away from other installations.
 
 ## 5. Set up a game project
 
-- Renderer must be Compatibility:
-  `rendering/renderer/rendering_method="gl_compatibility"`
-  (project settings → rendering → renderer). Forward+/Mobile needs an
-  Apple4+ GPU (Apple TV 4K 2nd gen, 2021+) and never runs in the simulator.
-- Project → Export… → Add… → **tvOS** (`platform="tvOS"` in
-  `export_presets.cfg`): bundle identifier, team, min tvOS 26.0.
+- Use Compatibility (`gl_compatibility`) for simulator testing. Check the
+  mobile override as well as `rendering/renderer/rendering_method`.
+  Forward+ and Mobile require suitable Apple4 or newer hardware.
+- Add a **tvOS** export preset. Set the bundle identifier, team and
+  minimum tvOS version (26.0). Enable **Export Project Only**
+  (`application/export_project_only=true`) for the Xcode project below.
 
-## 6. Export (output is an Xcode project, not an app)
+## 6. Export an Xcode project
 
-GUI: Export Project… with the tvOS preset. Headless:
-
-```
+```sh
 bin/godot.macos.editor.arm64 --headless --path /path/to/game \
-  --export-release "tvOS" /path/to/Game.xcodeproj
+  --export-debug "tvOS" /path/to/Game.xcodeproj
 ```
 
-(`--export-debug` for the debug template.) "Export template missing" means
-step 4 went to the wrong version folder.
+For a release export use `--export-release`. If the template is missing,
+check the zip and its version directory in step 4.
 
 ## 7. Run on the tvOS simulator
 
-Open the `.xcodeproj` in Xcode, pick an Apple TV simulator destination,
-Run — or headless:
+Use a prepared, running Apple TV simulator. Set `TV_UDID` to its identifier.
+Build the generated project for that destination and use the same identifier
+for installation and launch.
 
-```
+```sh
 xcodebuild -project Game.xcodeproj -scheme Game -sdk appletvsimulator \
-  -destination 'platform=tvOS Simulator,name=Apple TV 4K' build
-xcrun simctl install booted <path to .app> && xcrun simctl launch booted <bundle.id>
+  -destination "platform=tvOS Simulator,id=$TV_UDID" build
+xcrun simctl install "$TV_UDID" /path/to/Game.app
+xcrun simctl launch "$TV_UDID" "$BUNDLE_ID"
 ```
 
-Simulator apps must use the Compatibility renderer (the Metal gate always
-stops `MTLSimDevice`, by design — it reports what is missing).
+Use the exported app's bundle identifier for `BUNDLE_ID`. Verify that
+the Compatibility renderer draws the first frame. Metal initialization
+on the simulator can fail before the capability check.
 
 ## 8. Run on a real Apple TV
 
-1. Preset: uncheck Simulator, set team + provisioning; export, install via
+1. Set the team and provisioning for the device; export, install via
    Xcode Devices, Apple Configurator, or
    `devicectl device install app --device <udid> <file.ipa>`.
 2. **Launch by hand on the TV.** `devicectl device process launch` reports
@@ -128,93 +128,58 @@ stops `MTLSimDevice`, by design — it reports what is missing).
 
 ## 9. Iterate loop (engine change → retest)
 
-After ANY engine-side change: rebuild the affected lib(s) (step 2) →
+Set `EXPECTED_SYMBOL` to a string unique to the change. After any engine change, rebuild the affected lib(s) (step 2) →
 re-create the xcframework(s) → re-zip → re-copy `tvos.zip` (steps 3–4) →
 re-export → rebuild the app. Then **prove the fix is in the binary before
 testing**, an `Ld` line alone does not:
 
 ```
-strings /path/to/Game.app/Game | grep <newSymbol>
+strings /path/to/Game.app/Game | grep -F "$EXPECTED_SYMBOL"
 ```
 
-## 9a. Keeping `tvos-port` current with upstream Godot (engine refresh)
+## 9a. Updating the engine version
 
-This is the *engine refresh* loop. It is separate from the game release: a
-release uses the already-built editor and templates and must not rebuild them;
-this loop is what produces those binaries when upstream Godot has moved on.
-Run everything from the workspace root (the symlink `/Users/armin/godottvos`
-points there). All commands are run on the Mac.
+Track stable releases only. Update this branch when adopting a new stable
+engine version. Keep the previous tip for rollback and use validated builds
+for releases.
 
-1. **Make sure the fork is clean**, then keep a way back before a big merge:
+1. Record `git status -sb` and `git rev-parse HEAD`. Start with a clean,
+   isolated checkout of the port. Set `RELEASE` to the exact stable tag.
+2. Fetch the tag from the official source. Compare the resolved commit to
+   the selected release, then inspect the divergence and preview the merge.
 
-   ```
-   git -C godot status -sb
-   git -C godot branch backup/tvos-port-pre-upstream-YYYYMMDD tvos-port
-   ```
-
-2. **Fetch upstream, not the local `master`.** In this checkout `origin` is
-   `godotengine/godot` and `sanarena` is our fork. The local `master` branch is
-   years behind, so always fetch and merge `origin/master`:
-
-   ```
-   git -C godot fetch origin master
-   git -C godot rev-list --left-right --count origin/master...tvos-port
+   ```sh
+   git fetch --no-tags https://github.com/godotengine/godot.git "refs/tags/$RELEASE"
+   UPSTREAM_SHA=$(git rev-parse 'FETCH_HEAD^{commit}')
+   git rev-list --left-right --count "$UPSTREAM_SHA"...HEAD
+   git merge-tree --write-tree HEAD "$UPSTREAM_SHA"
    ```
 
-   The two numbers are "upstream commits we lack" and "our tvOS commits".
-   Historically we have *merged* upstream into `tvos-port` (merge commits), so
-   the second number grows and the fork's history is never rewritten. Upstream
-   `CONTRIBUTING.md` prefers `git pull --rebase` for PRs, but that is not what
-   this downstream branch has done.
+3. Merge the verified commit with `git merge --no-ff "$UPSTREAM_SHA"`.
+   Keep the published history intact. Review changes from both parents,
+   including automatic merges. Check these platform assumptions in particular.
 
-3. **Merge upstream and resolve conflicts in favour of keeping the tvOS work.**
+   - Keep tvOS guards around touch arrays, touch initialization and motion
+     APIs in `drivers/apple_embedded/godot_view_apple_embedded.mm`.
+     Check the controller for unavailable orientation APIs.
+   - Keep the tvOS allocator settings in `drivers/sdl/SDL_build_config_private.h`.
+     tvOS forbids `sbrk`.
+   - In `drivers/metal/rendering_device_driver_metal.cpp`, check
+     `TARGET_OS_TV` before `TARGET_OS_IPHONE`. Both can be true on tvOS.
+     Check layer ownership and simulator symbol availability separately.
 
-   ```
-   git -C godot merge --no-edit -m "tvos-port: merge latest upstream master (YYYY-MM-DD)" origin/master
-   ```
+   Stage only resolved files and verify that
+   `git diff --name-only --diff-filter=U` is empty before committing.
 
-   Conflicts recur in the two files that the port and upstream both touch:
-
-   - `drivers/apple_embedded/godot_view_apple_embedded.mm` — keep the `#ifndef
-     TVOS_ENABLED` guards around touch arrays, motionManager and touch setup,
-     but take upstream's new fields and methods (e.g. `touch_count` and its
-     `clearTouches`, which replaced our old `initTouches`). A dangling
-     `[self initTouches]` call with no definition is the classic bad resolution.
-   - `drivers/sdl/SDL_build_config_private.h` — keep `TVOS_ENABLED` in the
-     iOS/tvOS/visionOS `#elif` *and* keep the tvOS-only `HAVE_MORECORE 0` /
-     `HAVE_MMAP` / `MALLOC_ALIGNMENT` defines (tvOS forbids `sbrk`).
-
-   Check `git diff --name-only --diff-filter=U` is empty, then `git add -A` and
-   `git commit`. Upstream also lands new code that is not a merge conflict but
-   still breaks tvOS; the two found in the 2026-11-22 sync were
-   `platform/tvos/export/export_plugin.cpp` (`splash.instantiate(png,
-   sizeof(png))` — the one-arg `Image` constructor is gone) and
-   `drivers/apple_embedded/godot_view_controller.mm` (wrap upstream's new
-   `UIInterfaceOrientation` reporting in `#if !defined(TVOS_ENABLED)` — those
-   UIKit APIs do not exist on tvOS). Build errors are the test: fix, commit,
-   rebuild.
-
-4. **Rebuild the editor and all four templates** as in steps 1–2 above
-   (`opengl3=yes` is still mandatory). Then re-pack `tvos.zip` and re-copy it
-   (steps 3–4).
-
-5. **The export-template folder must match the rebuilt editor.** Upstream can
-   change the version during a sync (the 2026-11-22 sync moved 4.8.dev →
-   4.8.beta), so check rather than trusting old docs:
-
-   ```
-   godot/bin/godot.macos.editor.arm64 --version
-   ls ~/Library/Application\ Support/Godot/export_templates/
-   ```
-
-   The folder is `GODOT_VERSION_FULL_CONFIG` — version number + status, e.g.
-   `4.8.beta` — **not** the whole `--version` string with `custom_build` and
-   the commit hash (see `core/version.h`). Copy `tvos.zip` into that folder.
-   The exporter reads the zip, not an expanded folder.
-
-6. **Prove the merge is good** before doing a game release: open the game in
-   the new editor, export, and use step 9's `strings ... | grep <newSymbol>`
-   check. Then run the `bubblyfield-tvos-release` skill for the device build.
+4. Update the release link and template version in this guide. Rebuild
+   the editor and all four template libraries, then package and install
+   the fresh zip as in steps 1–4.
+5. Run `bin/godot.macos.editor.arm64 --version` and check the generated
+   version header. The template folder uses `GODOT_VERSION_FULL_CONFIG`
+   (for example, `4.8.stable`), excluding the build label and commit hash.
+6. Export a test project. Verify the expected changes in the resulting
+   binary as in step 9. Check startup, drawing, input and resume on a
+   simulator and an Apple TV with a remote and controller.
 
 ## 10. Input + platform facts your game code needs
 
@@ -224,52 +189,23 @@ points there). All commands are run on the Mac.
 | Click (Select) | `KEY_ENTER` (`ui_accept`) |
 | Play/Pause | `KEY_MEDIAPLAY` (use for in-game pause) |
 | Menu | `KEY_MENU` down/up + go-back request (see below) |
-| Touch drag | Left stick on the remote's own device (`-3`, `Pads.REMOTE`) |
+| Touch drag | Left stick on the remote's own device (`-3`) |
 
 - Menu with `quit_on_go_back` on (default): press returns to the system
   (Menu-to-Home flow preserved). With it off: `KEY_MENU` down, `KEY_MENU`
   up, then `NOTIFICATION_WM_GO_BACK_REQUEST` — taps and holds tell apart.
 - `SceneTree.quit()` is a warned no-op (Apple forbids it); first scene
   should be a menu, games leave via the Menu flow, never `quit()`.
-- `user://` maps to the app's `Library/Caches` (Documents is not writable).
+- `user://` maps to purgeable `Library/Caches`. Plan for cache loss.
 - No touchscreen, clipboard, orientation changes, `OS.execute`
   (`ERR_UNAVAILABLE`), camera/mic/photo-library/Files. MFi pads work via
   the standard joypad API.
 
-## 11. tvOS feature status (same table as `platform/tvos/README.md`, kept in sync)
+## 11. Platform support
 
-Legend: ✅ tested on hardware/simulator or headless · ⚠️ implemented, suspected to work, not yet verified · ❌ not supported by design.
-Full details live in [`platform/tvos/README.md`](platform/tvos/README.md); that file is canonical if the two ever disagree.
-
-| Feature | Status | Details |
-|---|---|---|
-| Compatibility renderer (OpenGL ES 3.0), device + simulator | ✅ | The renderer to ship; runs on every Apple TV incl. A10X. Templates must be built with `opengl3=yes` (see above). Verified on Apple TV 4K 1st gen and simulator; all four templates compile. |
-| Siri Remote buttons as keys | ✅ | D-pad/clickpad edge → arrows, click (Select) → `KEY_ENTER`, Play/Pause → `KEY_MEDIAPLAY`, Menu → `KEY_MENU` down/up. Press + release verified on device with the exact keycodes in §10 above; default UI navigation and arrow/Enter bindings just work. |
-| Remote touch as its own left stick | ✅ | Finger position on the pad is the deflection (absolute, corners included), on device `-3` (`Pads.REMOTE` in games); zeroed on lift, disconnect, and cancelled presses. Plain actions hear it, no pad's scoped copy does. Covered by simulator runs and the headless remote suite; on-TV steering confirmed working on hardware. |
-| No doubled input | ✅ | `SDL_HINT_TV_REMOTE_AS_JOYSTICK=0` (`drivers/sdl/joypad_sdl.cpp`): the remote never arrives as a joystick, clicks stay keys, so nothing reports twice. |
-| Menu behavior both ways | ✅ | `quit_on_go_back` on (default): press goes back to UIKit, preserving the system Menu-to-Home flow. Off: the app gets `KEY_MENU` down, `KEY_MENU` up, then `NOTIFICATION_WM_GO_BACK_REQUEST`, so taps and holds tell apart. Menu never doubles as a hardware key; hardware Escape reports as Menu and acts as one. Verified on device in both modes. |
-| Stuck-key release | ⚠️ | `pressesCancelled` releases every synthesized remote key and zeroes the stick (`drivers/apple_embedded/godot_view_controller.mm`), but no deterministic trigger for the path exists, so it is implemented yet untested. |
-| Quit hardening | ✅ | `SceneTree.quit()` is a warned no-op (`scene/main/scene_tree.cpp`): Apple forbids programmatic termination, so the main loop keeps running and the system suspends the app. Verified: frame counter advances after `quit()`. |
-| Persistent storage | ✅ | `user://` maps to the app's `Library/Caches`; the tvOS sandbox denies file creation in `Documents`. Verified: writes succeed and round-trip to the Mac. |
-| Text entry | ✅ | Standard virtual-keyboard API backed by a hidden text field (no always-on keyboard view like iOS); Menu-dismissable. Exercised via login navigation in end-to-end gameplay. |
-| Export packaging | ✅ | Parallax `.imagestack` app icons (400x240 home + 1280x768 App Store marketing rendition), Top Shelf images (1920x720 + 2320x720 wide), Apple-TV-retargeted launch storyboard, tvOS-cleaned `Info.plist` (iOS-only keys dropped). Options with no tvOS meaning (camera, microphone, photo library, Files access) are hidden. Verified: export + sim build, icon renders on the home screen. |
-| Honest display features | ✅ | Reports no touchscreen, no clipboard, no orientation changes (`platform/tvos/display_server_tvos.mm`); refresh rate from the screen (60 in Low Power mode), content scale from the window scene. Process spawning (`OS.execute`, `OS.create_process`) fails with `ERR_UNAVAILABLE`. |
-| Oversize GLES3 textures | ✅ | Textures larger than `GL_MAX_TEXTURE_SIZE` are downscaled with a logged warning instead of sampling black (`drivers/gles3/storage/texture_storage.cpp`). Found via a 6801px sprite sheet showing as a black box on tvOS while fine on desktop GPUs. |
-| End-to-end gameplay + regression | ✅ | BubblyField demo on device and simulator (login, Practice round, settings, bomb, blast, bricks, pickups, player damage, Defeat panel) plus `tests/tvos_remote_regression.gd` (127 checks) headless. |
-| Forward+/Mobile rendering on Apple4+ GPUs | ⚠️ | tvOS GPU-family/MSL profiles, the `appletvos` shader toolchain, and device capability detection are implemented, and the gate names the detected family instead of failing silently. But pixels were never exercised — no Apple4+ hardware (Apple TV 4K 2nd gen, 2021, or newer) was available. |
-| Physical MFi controllers (PS5 DualSense) | ✅ | Standard Godot joypad API path; tested and verified working on hardware with a PS5 DualSense controller. |
-| Audio (CoreAudio) | ✅ | Tested and verified working on hardware — audio plays perfectly. Compiled in (`COREAUDIO_ENABLED`). |
-| Networking / multiplayer sockets | ✅ | Tested and verified working on hardware — networking/multiplayer plays perfectly. Standard UNIX socket path. |
-| HDR/EDR reporting | ⚠️ | Potential/current headroom reporting is implemented (`display_server_tvos.mm`); never exercised against an HDR display. |
-| C# / .NET templates | ⚠️ | Build flags list `mono` as supported, but no C# template was ever built or tested here. |
-| App Store submission | ⚠️ | Export output has not been through App Store validation. |
-| Other tvOS versions | ⚠️ | Tested on tvOS 26.x (device) and 26.5–27 (simulator) only. |
-| Forward+/Mobile on Apple1–3 GPUs | ❌ | Apple TV HD and Apple TV 4K 1st gen lack the required features; only Compatibility runs there. The gate stops with an alert naming the detected family. |
-| Metal rendering in the simulator | ❌ | `MTLSimDevice` reports only Apple1/Apple2 with tier-1 argument buffers, no image cube arrays, and aborting shared placement heaps, so the gate always stops it. Simulator apps must use Compatibility. |
-| Vulkan | ❌ | Forced off in `platform/tvos/detect.py`. |
-| Touchscreen, clipboard, orientation | ❌ | Reported as unsupported by `has_feature`; there is no touch screen, clipboard, or orientation change on tvOS. |
-| Camera, mic recording, photo library, Files app | ❌ | No tvOS meaning and no template libraries; export options hidden, `Info.plist` keys dropped. |
-| Process spawning | ❌ | Prohibited by the sandbox (`drivers/unix/os_unix.cpp`); fails with `ERR_UNAVAILABLE`. |
+See the [community port's feature matrix](platform/tvos/README.md).
+Treat its hardware and simulator results as historical observations.
+Repeat the relevant checks when adopting a new engine version.
 
 ---
 *End of `tvos-port` fork notes. Upstream README follows unchanged.*
