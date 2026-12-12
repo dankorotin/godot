@@ -140,6 +140,10 @@ def configure(env: "SConsEnvironment"):
     env.Prepend(CPPPATH=["#platform/tvos"])
     env.Append(CPPDEFINES=["TVOS_ENABLED", "APPLE_EMBEDDED_ENABLED", "UNIX_ENABLED", "COREAUDIO_ENABLED"])
 
+    if env["tests"]:
+        # doctest's fatal signal handler requires sigaltstack(), unavailable on tvOS.
+        env.Append(CPPDEFINES=["DOCTEST_CONFIG_NO_POSIX_SIGNALS"])
+
     if env["vulkan"]:
         print_warning("The tvOS platform does not support the Vulkan rendering driver")
         env["vulkan"] = False

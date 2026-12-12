@@ -696,7 +696,7 @@ Dictionary OS_Unix::execute_with_pipe(const String &p_path, const List<String> &
 	Dictionary ret;
 #if defined(TVOS_ENABLED)
 	// Process spawning (fork/exec) is prohibited on tvOS.
-	ERR_FAIL_V_MSG(Dictionary(), "Spawning child processes is not available on tvOS.");
+	ERR_FAIL_V_MSG(ret, "Spawning child processes is not available on tvOS.");
 #elif defined(__EMSCRIPTEN__)
 	// Don't compile this code at all to avoid undefined references.
 	// Actual virtual call goes to OS_Web.

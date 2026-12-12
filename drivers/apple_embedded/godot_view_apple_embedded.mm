@@ -182,6 +182,7 @@ static const float earth_gravity = 9.80665;
 	}
 }
 
+#ifndef TVOS_ENABLED
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
 	if (@available(iOS 13.0, *)) {
 #if !defined(VISIONOS_ENABLED)
@@ -191,6 +192,7 @@ static const float earth_gravity = 9.80665;
 					   previousTraitCollection:previousTraitCollection];
 	}
 }
+#endif
 
 - (void)traitCollectionDidChangeWithView:(UIView *)view previousTraitCollection:(UITraitCollection *)previousTraitCollection {
 	if (@available(iOS 13.0, *)) {
