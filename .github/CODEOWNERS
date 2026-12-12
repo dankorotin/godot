@@ -414,6 +414,10 @@
 /platform/macos/**/SCsub                      @godotengine/macos @godotengine/buildsystem
 /platform/macos/doc_classes/                  @godotengine/macos @godotengine/documentation
 /platform/macos/editor/                       @godotengine/macos @godotengine/editor
+/platform/tvos/                               @dankorotin
+/platform/tvos/**/*.py                        @dankorotin @godotengine/buildsystem
+/platform/tvos/**/SCsub                       @dankorotin @godotengine/buildsystem
+/platform/tvos/doc_classes/                   @dankorotin @godotengine/documentation
 /platform/visionos/                           @godotengine/xr
 /platform/visionos/**/*.py                    @godotengine/xr @godotengine/buildsystem
 /platform/visionos/**/SCsub                   @godotengine/xr @godotengine/buildsystem
