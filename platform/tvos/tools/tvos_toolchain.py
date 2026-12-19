@@ -5,11 +5,9 @@ from __future__ import annotations
 
 import argparse
 import ast
-from dataclasses import dataclass, field
 import hashlib
 import json
 import os
-from pathlib import Path
 import plistlib
 import re
 import shutil
@@ -17,8 +15,11 @@ import stat
 import subprocess
 import sys
 import tempfile
-from typing import Any, Callable, Iterable
 import zipfile
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PIN_PATH = Path(__file__).resolve().parent / "toolchain_pin.json"
@@ -194,9 +195,7 @@ def load_pin(pin_path: Path = DEFAULT_PIN_PATH) -> ToolchainPin:
 
     expected_template_dir = f"{expected_ver}.{status}"
     if str(raw["template_dir"]) != expected_template_dir:
-        raise ToolchainError(
-            f"Pin template_dir {raw['template_dir']!r} disagrees with {expected_template_dir!r}"
-        )
+        raise ToolchainError(f"Pin template_dir {raw['template_dir']!r} disagrees with {expected_template_dir!r}")
 
     builds = tuple(
         TemplateBuildSpec(
@@ -541,14 +540,14 @@ def verify_toolchain(
             actual_digest = sha256_file(target)
             report.hashes[rel_path] = actual_digest
             if actual_digest != expected_digest:
-                report.fail(
-                    f"SHA-256 mismatch for {rel_path}: expected {expected_digest}, got {actual_digest}"
-                )
+                report.fail(f"SHA-256 mismatch for {rel_path}: expected {expected_digest}, got {actual_digest}")
 
     # 2. Editor --version check.
     if editor_path.is_file() and os.access(editor_path, os.X_OK) and not skip_editor_exec:
         try:
-            proc = subprocess.run([str(editor_path), "--version"], capture_output=True, text=True, check=False, timeout=30)
+            proc = subprocess.run(
+                [str(editor_path), "--version"], capture_output=True, text=True, check=False, timeout=30
+            )
             if proc.returncode != 0:
                 report.fail(f"Editor --version exited with status {proc.returncode}: {proc.stderr.strip()}")
             else:
@@ -797,22 +796,18 @@ def build_plan_dict(
     job_args = [f"-j{jobs}"] if jobs else []
     commands: list[dict[str, Any]] = []
     if not skip_editor:
-        commands.append(
-            {
-                "name": "editor",
-                "output": f"bin/{pin.editor_binary}",
-                "command": ["scons", *pin.editor_scons_args, *job_args, *extra],
-            }
-        )
+        commands.append({
+            "name": "editor",
+            "output": f"bin/{pin.editor_binary}",
+            "command": ["scons", *pin.editor_scons_args, *job_args, *extra],
+        })
     if not skip_templates:
         for spec in pin.template_builds:
-            commands.append(
-                {
-                    "name": spec.name,
-                    "output": f"bin/{spec.library}",
-                    "command": ["scons", *spec.scons_args, *job_args, *extra],
-                }
-            )
+            commands.append({
+                "name": spec.name,
+                "output": f"bin/{spec.library}",
+                "command": ["scons", *spec.scons_args, *job_args, *extra],
+            })
     return {
         "godot_version": pin.godot_version,
         "godot_status": pin.godot_status,
@@ -922,12 +917,10 @@ def pack_toolchain(
         zip_hash = pack_deterministic_zip(stage_dir, zip_dst, pin.tvos_zip_top_level_entries)
         editor_hash = sha256_file(editor_dst)
 
-        sums_content = format_sha256sums(
-            [
-                (pin.editor_binary, editor_hash),
-                (pin.template_rel_path, zip_hash),
-            ]
-        )
+        sums_content = format_sha256sums([
+            (pin.editor_binary, editor_hash),
+            (pin.template_rel_path, zip_hash),
+        ])
         (out_resolved / "SHA256SUMS").write_text(sums_content, encoding="utf-8")
 
         fork_commit: str | None = None
@@ -946,7 +939,9 @@ def pack_toolchain(
 
         editor_version: str | None = None
         if not skip_editor_exec:
-            proc = subprocess.run([str(editor_dst), "--version"], capture_output=True, text=True, check=False, timeout=30)
+            proc = subprocess.run(
+                [str(editor_dst), "--version"], capture_output=True, text=True, check=False, timeout=30
+            )
             if proc.returncode == 0:
                 editor_version = validate_editor_version_string(proc.stdout, proc.stderr, pin)
 
@@ -1060,7 +1055,9 @@ def _cmd_plan(args: argparse.Namespace, pin: ToolchainPin) -> int:
         print(f"  Upstream tag/commit: {pin.upstream_tag} @ {pin.upstream_commit}")
         print(f"  Fork base commit:    {pin.pinned_fork_base_commit}")
         if "repo_state" in plan:
-            print(f"  Checkout HEAD:       {plan['repo_state']['head_commit']} (dirty={plan['repo_state']['is_dirty']})")
+            print(
+                f"  Checkout HEAD:       {plan['repo_state']['head_commit']} (dirty={plan['repo_state']['is_dirty']})"
+            )
         print(f"  Environment:         {plan['env']}")
         for step in plan["scons_steps"]:
             print(f"  [{step['name']}] {' '.join(step['command'])} -> {step['output']}")
@@ -1172,13 +1169,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--skip-templates", action="store_true")
     p_build.add_argument("--allow-dirty", action="store_true")
     p_build.add_argument("--expected-commit", default=None)
-    p_build.add_argument("--output", type=Path, default=None, help="Optional toolchain directory to pack after building")
+    p_build.add_argument(
+        "--output", type=Path, default=None, help="Optional toolchain directory to pack after building"
+    )
     p_build.add_argument("--allow-in-repo", action="store_true")
     p_build.add_argument("--force", action="store_true")
     p_build.add_argument("--strict-playback-only", action="store_true")
     p_build.add_argument("--dry-run", action="store_true")
 
-    p_pack = sub.add_parser("pack", help="Deterministically pack tvos.zip, SHA256SUMS, and manifest into a toolchain dir")
+    p_pack = sub.add_parser(
+        "pack", help="Deterministically pack tvos.zip, SHA256SUMS, and manifest into a toolchain dir"
+    )
     p_pack.add_argument("--output", type=Path, required=True, help="External destination toolchain directory")
     p_pack.add_argument("--bin-dir", type=Path, default=None, help="Directory with built editor and .a libraries")
     p_pack.add_argument("--dist-dir", type=Path, default=None, help="Path to misc/dist/apple_embedded_xcode")

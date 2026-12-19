@@ -7,7 +7,6 @@ import contextlib
 import io
 import json
 import os
-from pathlib import Path
 import plistlib
 import shutil
 import stat
@@ -15,12 +14,13 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-import tvos_toolchain as tt
+import tvos_toolchain as tt  # noqa: E402
 
 
 def _write_fake_xcframework(device_lib: Path, sim_lib: Path, out_fw: Path, *, reverse_order: bool = False) -> None:
@@ -69,13 +69,15 @@ def _create_fake_dist_dir(dist_dir: Path) -> None:
     (dist_dir / "PrivacyInfo.xcprivacy").write_text("<plist/>", encoding="utf-8")
 
 
-def _create_fake_bin_dir(bin_dir: Path, pin: tt.ToolchainPin, version_output: str = "4.8.stable.custom_build.85ec208d3") -> None:
+def _create_fake_bin_dir(
+    bin_dir: Path, pin: tt.ToolchainPin, version_output: str = "4.8.stable.custom_build.85ec208d3"
+) -> None:
     bin_dir.mkdir(parents=True, exist_ok=True)
     editor = bin_dir / pin.editor_binary
     editor.write_text(f"#!/bin/sh\necho '{version_output}'\n", encoding="utf-8")
     editor.chmod(editor.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     for spec in pin.template_builds:
-        (bin_dir / spec.library).write_bytes(f"fake-archive-{spec.name}".encode("utf-8"))
+        (bin_dir / spec.library).write_bytes(f"fake-archive-{spec.name}".encode())
 
 
 def _clean_binary_inspector(_archive: Path) -> tuple[list[str], bool, bool, bool, list[str]]:
@@ -120,7 +122,9 @@ class TestPinAndVersion(unittest.TestCase):
             "4.8.stable.custom_build",
         )
         self.assertEqual(
-            tt.validate_editor_version_string("  4.8.stable.custom_build.3f1b5715f \n", "", self.pin, expected_commit="3f1b5715fc"),
+            tt.validate_editor_version_string(
+                "  4.8.stable.custom_build.3f1b5715f \n", "", self.pin, expected_commit="3f1b5715fc"
+            ),
             "4.8.stable.custom_build.3f1b5715f",
         )
         for bad_stdout, bad_stderr, expected_commit in [
@@ -133,7 +137,9 @@ class TestPinAndVersion(unittest.TestCase):
             ("4.8.stable.custom_build\n", "warning: stderr noise\n", None),
             ("4.8.stable.custom_build.deadbeef0\n", "", "3f1b5715fc"),
         ]:
-            with self.assertRaises(tt.ToolchainError, msg=f"Should reject {(bad_stdout, bad_stderr, expected_commit)!r}"):
+            with self.assertRaises(
+                tt.ToolchainError, msg=f"Should reject {(bad_stdout, bad_stderr, expected_commit)!r}"
+            ):
                 tt.validate_editor_version_string(bad_stdout, bad_stderr, self.pin, expected_commit=expected_commit)
 
     def test_build_plan_and_env(self) -> None:
@@ -151,7 +157,10 @@ class TestChecksums(unittest.TestCase):
     def test_roundtrip_and_rejections(self) -> None:
         h1 = "a" * 64
         h2 = "0123456789abcdef" * 4
-        text = tt.format_sha256sums([("godot.macos.editor.arm64", h1), ("editor_data/export_templates/4.8.stable/tvos.zip", h2)])
+        text = tt.format_sha256sums([
+            ("godot.macos.editor.arm64", h1),
+            ("editor_data/export_templates/4.8.stable/tvos.zip", h2),
+        ])
         parsed = tt.parse_sha256sums(text)
         self.assertEqual(parsed["godot.macos.editor.arm64"], h1)
         self.assertEqual(parsed["editor_data/export_templates/4.8.stable/tvos.zip"], h2)
@@ -310,7 +319,9 @@ class TestPackAndVerify(unittest.TestCase):
         self.assertTrue(any("missing GLES3" in e for e in rep_nogl.errors))
 
         # Privacy-sensitive symbol warns by default, fails under --strict-playback-only.
-        recording_inspector = lambda _p: (["arm64"], True, True, False, ["_OBJC_CLASS_$_AVAudioApplication"])
+        def recording_inspector(_p):
+            return (["arm64"], True, True, False, ["_OBJC_CLASS_$_AVAudioApplication"])
+
         rep_warn = tt.verify_toolchain(out, self.pin, dist_dir=self.dist_dir, binary_inspector=recording_inspector)
         self.assertTrue(rep_warn.ok)
         self.assertTrue(any("AVAudioApplication" in w for w in rep_warn.warnings))
@@ -400,7 +411,9 @@ class TestPackAndVerify(unittest.TestCase):
         # Wrong architecture (x86_64)
         with self.assertRaises(tt.ToolchainError):
             tt._validate_xcframework_plist(
-                plistlib.dumps({"AvailableLibraries": [base_device, dict(base_sim, SupportedArchitectures=["x86_64"])]}),
+                plistlib.dumps({
+                    "AvailableLibraries": [base_device, dict(base_sim, SupportedArchitectures=["x86_64"])]
+                }),
                 "libgodot.tvos.debug.xcframework",
                 valid_zip_names,
             )
@@ -433,17 +446,15 @@ class TestPackAndVerify(unittest.TestCase):
 
         verify_buf = io.StringIO()
         with contextlib.redirect_stdout(verify_buf):
-            rc_verify = tt.main(
-                [
-                    "verify",
-                    str(out),
-                    "--dist-dir",
-                    str(self.dist_dir),
-                    "--require-manifest",
-                    "--skip-binary-inspect",
-                    "--json",
-                ]
-            )
+            rc_verify = tt.main([
+                "verify",
+                str(out),
+                "--dist-dir",
+                str(self.dist_dir),
+                "--require-manifest",
+                "--skip-binary-inspect",
+                "--json",
+            ])
         self.assertEqual(rc_verify, 0)
         verify_json = json.loads(verify_buf.getvalue())
         self.assertTrue(verify_json["ok"])
