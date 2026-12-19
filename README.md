@@ -14,8 +14,61 @@ record the original port's results. Recheck them for each release.
   [Godot build dependencies](https://docs.godotengine.org/en/4.8/engine_details/development/compiling/compiling_for_ios.html).
 - Clone with `git clone -b tvos-port https://github.com/dankorotin/godot.git`.
   Run the commands below from the root of a clean checkout.
-- Use `unset GODOT_VERSION_STATUS` to inherit the stable status from
-  `version.py`. Build the editor and templates from the same commit.
+- The pinned release metadata and required flags live in
+  [`platform/tvos/tools/toolchain_pin.json`](platform/tvos/tools/toolchain_pin.json).
+  The helper script [`platform/tvos/tools/tvos_toolchain.py`](platform/tvos/tools/tvos_toolchain.py)
+  sets `GODOT_VERSION_STATUS=stable` and `ZERO_AR_DATE=1` explicitly, builds
+  the editor and all four `opengl3=yes` arm64 template libraries from the same
+  clean commit, packs a deterministic `tvos.zip`, writes `SHA256SUMS` and
+  `toolchain-manifest.json`, and verifies the resulting isolated toolchain
+  directory.
+
+## 0a. Reproducible build, pack, and verify (recommended)
+
+Inspect the pinned build plan and verify the checkout is clean and based on
+the pinned Godot `4.8-stable` commit:
+
+```sh
+python3 platform/tvos/tools/tvos_toolchain.py plan
+```
+
+Build the macOS arm64 editor and all four tvOS arm64 templates (`debug`/`release`
+for device and simulator with `opengl3=yes`), then pack and verify an isolated
+toolchain directory outside the repository:
+
+```sh
+python3 platform/tvos/tools/tvos_toolchain.py build \
+  --output /path/to/godot-tvos.toolchain/4.8-stable-<commit>
+```
+
+If `bin/` already contains the five compiled binaries, pack and verify directly:
+
+```sh
+python3 platform/tvos/tools/tvos_toolchain.py pack \
+  --output /path/to/godot-tvos.toolchain/4.8-stable-<commit>
+```
+
+To verify any existing built toolchain directory (checksums, `_sc_` marker,
+editor `--version` stable channel, exact 6-entry `tvos.zip` layout, both
+XCFramework slices, `arm64` + `GLES3` symbols, repo template parity, and
+`toolchain-manifest.json` when present):
+
+```sh
+python3 platform/tvos/tools/tvos_toolchain.py verify \
+  /path/to/godot-tvos.toolchain/4.8-stable-<commit>
+```
+
+Pass `--require-manifest` to enforce `toolchain-manifest.json`, `--json` for
+machine-readable output, and `--strict-playback-only` to fail if audio
+recording or motion symbols (`AVAudioApplication`, `recordPermission`,
+`AVAudioSessionCategoryPlayAndRecord`, `CMMotionManager`) appear in any
+template archive. Run the tooling unit tests with:
+
+```sh
+python3 -m unittest discover -s platform/tvos/tools -p 'test_*.py' -v
+```
+
+Steps 1–4 below document the manual commands wrapped by `tvos_toolchain.py`.
 
 ## 1. Build the editor (has the tvOS exporter built in)
 
@@ -178,12 +231,22 @@ for releases.
    Stage only resolved files and verify that
    `git diff --name-only --diff-filter=U` is empty before committing.
 
-4. Update the release link and template version in this guide. Rebuild
-   the editor and all four template libraries, then package and install
-   the fresh zip as in steps 1–4.
-5. Run `bin/godot.macos.editor.arm64 --version` and check the generated
-   version header. The template folder uses `GODOT_VERSION_FULL_CONFIG`
+4. Update `platform/tvos/tools/toolchain_pin.json` (`godot_version`,
+   `godot_major`/`minor`/`patch`, `template_dir`, `upstream_tag`,
+   `upstream_commit`, and `pinned_fork_base_commit`) along with the release
+   link and template version in this guide. Run
+   `python3 -m unittest discover -s platform/tvos/tools -p 'test_*.py' -v`,
+   then rebuild, pack, and verify an isolated toolchain directory outside the
+   repository with `platform/tvos/tools/tvos_toolchain.py build --output <dir>`.
+5. Verify the packed toolchain directory with
+   `python3 platform/tvos/tools/tvos_toolchain.py verify --require-manifest <dir>`
+   (and `--strict-playback-only` for playback-only release builds). Confirm
+   `<dir>/godot.macos.editor.arm64 --version` reports the expected stable
+   channel and that the template folder matches `GODOT_VERSION_FULL_CONFIG`
    (for example, `4.8.stable`), excluding the build label and commit hash.
+   Note that static archives are not byte-for-byte identical across different
+   Xcode/SDK toolchains; pin the verified `SHA256SUMS` and
+   `toolchain-manifest.json` per toolchain build.
 6. Export a test project. Verify the expected changes in the resulting
    binary as in step 9. Check startup, drawing, input and resume on a
    simulator and an Apple TV with a remote and controller.

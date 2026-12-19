@@ -31,6 +31,11 @@ scons platform=tvos target=template_debug arch=arm64 simulator=yes opengl3=yes
 scons platform=tvos target=template_release arch=arm64 simulator=yes opengl3=yes
 ```
 
+For pinned, hash-verified builds, deterministic `tvos.zip` packing, and
+toolchain verification, use [`platform/tvos/tools/tvos_toolchain.py`](tools/tvos_toolchain.py)
+with [`platform/tvos/tools/toolchain_pin.json`](tools/toolchain_pin.json) (see
+the root [tvOS build and export guide](../../README.md)).
+
 ## Original community port results
 
 The [original implementation](https://github.com/sanarena/godot/tree/f5c231a4ff3a3e80a65bdf868747467f11feb242/platform/tvos)

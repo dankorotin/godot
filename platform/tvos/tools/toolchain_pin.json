@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "godot_version": "4.8",
+  "godot_major": 4,
+  "godot_minor": 8,
+  "godot_patch": 0,
+  "godot_status": "stable",
+  "template_dir": "4.8.stable",
+  "upstream_tag": "4.8-stable",
+  "upstream_commit": "6b1d9928daae3867beddb1110a99468b4b09cf34",
+  "pinned_fork_base_commit": "85ec208d364f98308c8385bfb4ee8d97d40f6c25",
+  "minimum_tvos_version": "26.0",
+  "editor_binary": "godot.macos.editor.arm64",
+  "template_archive": "tvos.zip",
+  "editor_scons_args": [
+    "platform=macos",
+    "arch=arm64"
+  ],
+  "template_builds": [
+    {
+      "name": "device_debug",
+      "library": "libgodot.tvos.template_debug.arm64.a",
+      "target": "template_debug",
+      "simulator": false,
+      "scons_args": [
+        "platform=tvos",
+        "target=template_debug",
+        "arch=arm64",
+        "opengl3=yes"
+      ]
+    },
+    {
+      "name": "device_release",
+      "library": "libgodot.tvos.template_release.arm64.a",
+      "target": "template_release",
+      "simulator": false,
+      "scons_args": [
+        "platform=tvos",
+        "target=template_release",
+        "arch=arm64",
+        "opengl3=yes"
+      ]
+    },
+    {
+      "name": "simulator_debug",
+      "library": "libgodot.tvos.template_debug.arm64.simulator.a",
+      "target": "template_debug",
+      "simulator": true,
+      "scons_args": [
+        "platform=tvos",
+        "target=template_debug",
+        "arch=arm64",
+        "simulator=yes",
+        "opengl3=yes"
+      ]
+    },
+    {
+      "name": "simulator_release",
+      "library": "libgodot.tvos.template_release.arm64.simulator.a",
+      "target": "template_release",
+      "simulator": true,
+      "scons_args": [
+        "platform=tvos",
+        "target=template_release",
+        "arch=arm64",
+        "simulator=yes",
+        "opengl3=yes"
+      ]
+    }
+  ],
+  "tvos_zip_top_level_entries": [
+    "PrivacyInfo.xcprivacy",
+    "data.pck",
+    "godot_apple_embedded",
+    "godot_apple_embedded.xcodeproj",
+    "libgodot.tvos.debug.xcframework",
+    "libgodot.tvos.release.xcframework"
+  ]
+}
